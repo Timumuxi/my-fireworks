@@ -4,12 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>烟花绽放</title>
+
+<!-- 引入 Google Fonts 中文字体：Ma Shan Zheng（毛笔楷书，用于“新年快乐”） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
   canvas { display: block; }
 
-  /* 底部提示文字 */
   .tip {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
     color: rgba(255,255,255,.45); font: 14px/1.5 system-ui, sans-serif;
@@ -25,52 +30,78 @@
     background: rgba(255,255,255,.06);
     border: 1px solid rgba(255,214,102,.55);
     border-radius: 999px;
-    cursor: pointer;
-    user-select: none;
+    cursor: pointer; user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition: all .25s ease;
   }
-  /* 按钮“开启”状态：点亮 */
   #autoBtn.on {
-    color: #000;
-    background: rgba(255,214,102,.9);
-    border-color: #ffd666;
-    box-shadow: 0 0 18px rgba(255,214,102,.55);
+    color: #000; background: rgba(255,214,102,.9);
+    border-color: #ffd666; box-shadow: 0 0 18px rgba(255,214,102,.55);
   }
   #autoBtn:active { transform: translateX(-50%) scale(.96); }
 
+  /* ===== 背景音乐开关（小按钮） ===== */
+  #bgmBtn {
+    position: fixed; right: 16px; top: 16px;
+    padding: 6px 12px;
+    font: 12px/1 system-ui, sans-serif; letter-spacing: 1px;
+    color: rgba(255,255,255,.7);
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px; cursor: pointer; user-select: none;
+    z-index: 10;
+  }
+
   /* ===== 新年快乐字幕 ===== */
   #greeting {
-    position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
-    display: flex; gap: min(2.2vw, 18px);
+    position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%);
+    display: flex; gap: min(2.4vw, 20px);
     pointer-events: none; user-select: none;
-    font: bold clamp(42px, 11vw, 130px) "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    /* 需求①：更换字体——毛笔楷书，回退到系统楷体 */
+    font-family: "Ma Shan Zheng", "ZCOOL KuaiLe", "STKaiti", "KaiTi", "楷体", serif;
+    font-weight: normal;
+    font-size: clamp(52px, 13vw, 150px);
+    line-height: 1.1;
   }
-  /* 单个字的基础样式：默认透明、略微下沉 */
+  /* 单个字：默认透明、下沉 */
   #greeting span {
-    color: #fff;
-    text-shadow: 0 0 18px rgba(255,214,102,.9), 0 0 40px rgba(255,77,79,.6);
+    /* 粉红色调：粉色文字 + 粉色柔光，字体保持毛笔楷书 */
+    color: #ffffff;   /* 白字 */
+    filter: drop-shadow(0 0 12px rgba(255,140,190,.85))
+            drop-shadow(0 0 26px rgba(255,90,150,.45));
     opacity: 0;
-    transform: translateY(24px) scale(.8);
-    transition: opacity .5s ease, transform .5s ease;
+    transform: translateY(26px) scale(.8);
+    transition: opacity .55s ease, transform .55s ease;
   }
-  /* 字“出现”时加上 show 类 */
-  #greeting span.show {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+  #greeting span.show { opacity: 1; transform: translateY(0) scale(1); }
+
+  /* 需求②：10 秒停留后，整体缓慢闪烁、若隐若现 */
+  #greeting.flicker span {
+    animation: breathe 2.8s ease-in-out infinite;
+  }
+  /* 让 4 个字错开节奏，闪烁更自然 */
+  #greeting.flicker span:nth-child(2) { animation-delay: .4s; }
+  #greeting.flicker span:nth-child(3) { animation-delay: .8s; }
+  #greeting.flicker span:nth-child(4) { animation-delay: 1.2s; }
+
+  @keyframes breathe {
+    0%   { opacity: 1;   filter: drop-shadow(0 0 12px rgba(255,140,190,.9))  drop-shadow(0 0 26px rgba(255,90,150,.45)); }
+    50%  { opacity: .28; filter: drop-shadow(0 0 5px rgba(255,130,180,.3))   drop-shadow(0 0 10px rgba(255,80,140,.14)); }
+    100% { opacity: 1;   filter: drop-shadow(0 0 12px rgba(255,140,190,.9))  drop-shadow(0 0 26px rgba(255,90,150,.45)); }
   }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
-<!-- 自动连放按钮：按一下开、再按一下关 -->
 <button id="autoBtn">自动连放</button>
+<button id="bgmBtn">♪ 背景音乐</button>
 
-<!-- 新年快乐字幕容器：4 个字由 JS 生成 -->
 <div id="greeting"></div>
+<div class="tip">点击任意位置燃放烟花 · 用上方按钮开启自动连放</div>
 
-<div class="tip">点击任意位置燃放烟花 · 用下方按钮开启自动连放</div>
+<!-- 背景音乐：500 Miles（The Journeymen 版公开直链；如失效，把 src 换成你自己的 mp3 即可） -->
+<audio id="bgm" src="500miles.mp3" loop></audio>
 
 <script>
 const canvas = document.getElementById('c');
@@ -91,6 +122,93 @@ let particles = [];
 let autoPlay = false;
 let autoTimer = 0;
 
+/* ============================================================
+   需求③⑤：音效系统
+   - 用 WebAudio 合成“爆炸声”，无需外部音频文件
+   - 需求⑤：通过 masterGain 让“烟花音效音量 < 背景音乐音量”
+   ============================================================ */
+let audioCtx = null;
+let sfxGain = null;         // 烟花音效总音量节点（调小它）
+let bgmGain = null;         // 背景音乐音量节点（调大它）
+const bgm = document.getElementById('bgm');
+
+// 音量设定：背景音乐为主，烟花音效为辅（可自行微调 0~1）
+const BGM_VOLUME = 0.8;     // 背景音乐音量
+const SFX_VOLUME = 0.12;    // 烟花爆炸音量（明显小于背景音乐）
+const LAUNCH_VOLUME = 0.05; // 升空呼啸声音量（很轻，只是“咻”的一下点缀）
+
+function initAudio() {
+  if (audioCtx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AC();
+  sfxGain = audioCtx.createGain();
+  sfxGain.gain.value = SFX_VOLUME;
+  sfxGain.connect(audioCtx.destination);
+}
+
+// 播放一次“砰”的爆炸声：白噪声 + 快速衰减包络
+function playExplosion() {
+  if (!audioCtx) return;
+  const dur = 0.45;
+  const bufferSize = audioCtx.sampleRate * dur;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;  // 白噪声
+
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+
+  // 低通滤波：让“砰”更闷、更像远处烟花，而不是刺耳的白噪音
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(1800, audioCtx.currentTime);
+  filter.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + dur);
+
+  // 音量包络：起音快、衰减快
+  const env = audioCtx.createGain();
+  env.gain.setValueAtTime(1, audioCtx.currentTime);
+  env.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+
+  noise.connect(filter);
+  filter.connect(env);
+  env.connect(sfxGain);      // 接到“音效音量”节点（已调小）
+  noise.start();
+}
+
+// 播放一次“咻——”的升空声：白噪声 + 带通滤波，频率由低扫到高再回落，模拟呼啸升空
+function playLaunch() {
+  if (!audioCtx) return;
+  const dur = 0.5;
+  const bufferSize = audioCtx.sampleRate * dur;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;  // 白噪声
+
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+
+  // 带通滤波：只留一段窄带，并让中心频率先升后降，形成“咻”的滑音
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = 1.2;
+  const t = audioCtx.currentTime;
+  filter.frequency.setValueAtTime(500, t);
+  filter.frequency.exponentialRampToValueAtTime(2600, t + dur * 0.55);  // 上升
+  filter.frequency.exponentialRampToValueAtTime(700, t + dur);          // 回落
+
+  // 音量包络：起音稍快、尾部拉长，像火星拖着尾巴往上窜
+  const env = audioCtx.createGain();
+  const g = sfxGain.gain.value ? LAUNCH_VOLUME : LAUNCH_VOLUME;
+  env.gain.setValueAtTime(0.001, t);
+  env.gain.exponentialRampToValueAtTime(g * 3, t + 0.08);   // 轻微冲击感
+  env.gain.exponentialRampToValueAtTime(0.01, t + dur);
+
+  noise.connect(filter);
+  filter.connect(env);
+  env.connect(sfxGain);      // 同样接到音效节点，音量比爆炸声还小
+  noise.start();
+}
+
 class Rocket {
   constructor(x, targetY) {
     this.x = x;
@@ -101,17 +219,17 @@ class Rocket {
     this.dead = false;
   }
   update() {
-    this.vy += 0.12;              // 重力
+    this.vy += 0.12;
     this.y += this.vy;
     if (this.vy >= -2 || this.y <= this.targetY) this.explode();
   }
   explode() {
     this.dead = true;
+    playExplosion();                       // ← 爆炸时播放音效
     const n = 60 + (Math.random() * 40 | 0);
     for (let i = 0; i < n; i++) {
       particles.push(new Particle(this.x, this.y, this.color));
     }
-    // 中心闪光
     for (let i = 0; i < 12; i++) {
       particles.push(new Particle(this.x, this.y, '#ffffff', 2));
     }
@@ -140,7 +258,7 @@ class Particle {
     this.dead = false;
   }
   update() {
-    this.vy += 0.05;              // 重力
+    this.vy += 0.05;
     this.vx *= 0.99;
     this.vy *= 0.99;
     this.x += this.vx;
@@ -159,31 +277,55 @@ class Particle {
 }
 
 function launch(x, y) {
+  playLaunch();            // ← 升空时播放“咻”的一声（很轻）
   rockets.push(new Rocket(x, y != null ? y : rand(H * 0.15, H * 0.45)));
 }
 
-/* ============================================================
-   需求一：自动连放按钮（按一下开、再按一下关）
-   ============================================================ */
-const autoBtn = document.getElementById('autoBtn');
-autoBtn.addEventListener('click', () => {
-  autoPlay = !autoPlay;          // 状态取反：true <-> false
-  autoTimer = 0;
-  autoBtn.classList.toggle('on', autoPlay);          // 点亮/熄灭按钮
-  autoBtn.textContent = autoPlay ? '停止连放' : '自动连放'; // 文案同步
+/* 第一次交互：初始化音频 + 启动背景音乐（绕过浏览器自动播放限制） */
+function unlockAudio() {
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  bgm.volume = BGM_VOLUME;
+  bgm.play().catch(() => {});
+  canvas.removeEventListener('click', unlockAudio);
+}
+
+/* 需求④：背景音乐播放/暂停按钮 */
+const bgmBtn = document.getElementById('bgmBtn');
+let bgmOn = false;
+bgmBtn.addEventListener('click', (e) => {
+  e.stopPropagation();                 // 点按钮不放烟花
+  initAudio();
+  bgm.volume = BGM_VOLUME;
+  bgmOn = !bgmOn;
+  if (bgmOn) { bgm.play().catch(() => {}); bgmBtn.textContent = '❚❚ 背景音乐'; }
+  else       { bgm.pause();              bgmBtn.textContent = '♪ 背景音乐'; }
 });
 
-/* 点击画面仍然可以手动放烟花（点按钮不会误触发，因为按钮在 canvas 之上） */
-canvas.addEventListener('click', e => launch(e.clientX, e.clientY));
+/* 需求一：自动连放按钮 */
+const autoBtn = document.getElementById('autoBtn');
+autoBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  autoPlay = !autoPlay;
+  autoTimer = 0;
+  autoBtn.classList.toggle('on', autoPlay);
+  autoBtn.textContent = autoPlay ? '停止连放' : '自动连放';
+});
+
+canvas.addEventListener('click', e => {
+  unlockAudio();                       // 首次点击：开声
+  launch(e.clientX, e.clientY);
+});
 canvas.addEventListener('touchstart', e => {
+  unlockAudio();
   for (const t of e.touches) launch(t.clientX, t.clientY);
 }, { passive: true });
 
 /* ============================================================
-   需求二：“新年快乐”逐字出现 → 停顿 5 秒 → 整体消失
+   需求②：“新年快乐”逐字出现 → 停 10 秒 → 一直缓慢闪烁
    ============================================================ */
 const greeting = document.getElementById('greeting');
-const WORDS = '新年快乐'.split('');   // → ['新','年','快','乐']
+const WORDS = '新年快乐'.split('');
 WORDS.forEach(ch => {
   const s = document.createElement('span');
   s.textContent = ch;
@@ -191,31 +333,25 @@ WORDS.forEach(ch => {
 });
 const letterEls = Array.from(greeting.children);
 
-let greetingShown = false;   // 防止重复触发
+let greetingShown = false;
 function showGreeting() {
   if (greetingShown) return;
   greetingShown = true;
 
-  // 1) 每隔 600ms 让一个字加上 show 类，形成逐字浮现
-  letterEls.forEach((el, i) => {
-    setTimeout(() => el.classList.add('show'), i * 600);
-  });
+  // 1) 逐字浮现，每隔 600ms 一个字
+  letterEls.forEach((el, i) => setTimeout(() => el.classList.add('show'), i * 600));
 
-  // 2) 最后一个字出现后再停 5 秒，然后整体淡出
-  const lastDelay = (letterEls.length - 1) * 600;   // 逐字总耗时
-  setTimeout(() => {
-    letterEls.forEach(el => el.classList.remove('show'));
-  }, lastDelay + 5000);                              // 停顿 5 秒
+  const lastDelay = (letterEls.length - 1) * 600;   // 逐字总耗时 ≈1.8s
+  // 2) 全部出现后停留 10 秒，再开始“缓慢闪烁、若隐若现”
+  setTimeout(() => greeting.classList.add('flicker'), lastDelay + 10000);
 }
 
-// 页面运行 3 秒后触发字幕；想改时机调这里即可
-setTimeout(showGreeting, 3000);
+setTimeout(showGreeting, 3000);   // 页面打开 3 秒后出现字幕
 
 /* ============================================================
    主循环
    ============================================================ */
 function loop() {
-  // 半透明黑覆盖 → 形成拖尾
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
   ctx.fillRect(0, 0, W, H);
