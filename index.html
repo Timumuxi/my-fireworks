@@ -8,16 +8,70 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
   canvas { display: block; }
+
+  /* 底部提示文字 */
   .tip {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
     color: rgba(255,255,255,.45); font: 14px/1.5 system-ui, sans-serif;
     letter-spacing: 2px; pointer-events: none; user-select: none;
   }
+
+  /* ===== 自动连放按钮 ===== */
+  #autoBtn {
+    position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%);
+    padding: 10px 26px;
+    font: 15px/1 system-ui, sans-serif; letter-spacing: 3px;
+    color: #ffd666;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,214,102,.55);
+    border-radius: 999px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: all .25s ease;
+  }
+  /* 按钮“开启”状态：点亮 */
+  #autoBtn.on {
+    color: #000;
+    background: rgba(255,214,102,.9);
+    border-color: #ffd666;
+    box-shadow: 0 0 18px rgba(255,214,102,.55);
+  }
+  #autoBtn:active { transform: translateX(-50%) scale(.96); }
+
+  /* ===== 新年快乐字幕 ===== */
+  #greeting {
+    position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
+    display: flex; gap: min(2.2vw, 18px);
+    pointer-events: none; user-select: none;
+    font: bold clamp(42px, 11vw, 130px) "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  /* 单个字的基础样式：默认透明、略微下沉 */
+  #greeting span {
+    color: #fff;
+    text-shadow: 0 0 18px rgba(255,214,102,.9), 0 0 40px rgba(255,77,79,.6);
+    opacity: 0;
+    transform: translateY(24px) scale(.8);
+    transition: opacity .5s ease, transform .5s ease;
+  }
+  /* 字“出现”时加上 show 类 */
+  #greeting span.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="tip">点击任意位置燃放烟花 · 空格键自动连放</div>
+
+<!-- 自动连放按钮：按一下开、再按一下关 -->
+<button id="autoBtn">自动连放</button>
+
+<!-- 新年快乐字幕容器：4 个字由 JS 生成 -->
+<div id="greeting"></div>
+
+<div class="tip">点击任意位置燃放烟花 · 用下方按钮开启自动连放</div>
+
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
@@ -32,7 +86,6 @@ window.addEventListener('resize', resize);
 const rand = (a, b) => a + Math.random() * (b - a);
 const COLORS = ['#ff4d4f', '#ffd666', '#5cdbd3', '#69c0ff', '#b37feb', '#ff85c0', '#95de64', '#ffffff'];
 
-// 拖尾用半透明覆盖实现
 let rockets = [];
 let particles = [];
 let autoPlay = false;
@@ -109,14 +162,58 @@ function launch(x, y) {
   rockets.push(new Rocket(x, y != null ? y : rand(H * 0.15, H * 0.45)));
 }
 
+/* ============================================================
+   需求一：自动连放按钮（按一下开、再按一下关）
+   ============================================================ */
+const autoBtn = document.getElementById('autoBtn');
+autoBtn.addEventListener('click', () => {
+  autoPlay = !autoPlay;          // 状态取反：true <-> false
+  autoTimer = 0;
+  autoBtn.classList.toggle('on', autoPlay);          // 点亮/熄灭按钮
+  autoBtn.textContent = autoPlay ? '停止连放' : '自动连放'; // 文案同步
+});
+
+/* 点击画面仍然可以手动放烟花（点按钮不会误触发，因为按钮在 canvas 之上） */
 canvas.addEventListener('click', e => launch(e.clientX, e.clientY));
 canvas.addEventListener('touchstart', e => {
   for (const t of e.touches) launch(t.clientX, t.clientY);
 }, { passive: true });
-window.addEventListener('keydown', e => {
-  if (e.code === 'Space') { autoPlay = !autoPlay; autoTimer = 0; }
-});
 
+/* ============================================================
+   需求二：“新年快乐”逐字出现 → 停顿 5 秒 → 整体消失
+   ============================================================ */
+const greeting = document.getElementById('greeting');
+const WORDS = '新年快乐'.split('');   // → ['新','年','快','乐']
+WORDS.forEach(ch => {
+  const s = document.createElement('span');
+  s.textContent = ch;
+  greeting.appendChild(s);
+});
+const letterEls = Array.from(greeting.children);
+
+let greetingShown = false;   // 防止重复触发
+function showGreeting() {
+  if (greetingShown) return;
+  greetingShown = true;
+
+  // 1) 每隔 600ms 让一个字加上 show 类，形成逐字浮现
+  letterEls.forEach((el, i) => {
+    setTimeout(() => el.classList.add('show'), i * 600);
+  });
+
+  // 2) 最后一个字出现后再停 5 秒，然后整体淡出
+  const lastDelay = (letterEls.length - 1) * 600;   // 逐字总耗时
+  setTimeout(() => {
+    letterEls.forEach(el => el.classList.remove('show'));
+  }, lastDelay + 5000);                              // 停顿 5 秒
+}
+
+// 页面运行 3 秒后触发字幕；想改时机调这里即可
+setTimeout(showGreeting, 3000);
+
+/* ============================================================
+   主循环
+   ============================================================ */
 function loop() {
   // 半透明黑覆盖 → 形成拖尾
   ctx.globalCompositeOperation = 'source-over';
